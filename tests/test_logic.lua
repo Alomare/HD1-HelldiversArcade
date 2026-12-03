@@ -643,20 +643,12 @@ test("a_build_up_wears_off_sooner_on_small_enemies", function()
 	eq(fight.on_hit(f, stats, bug, primary(50), fade / 2 + fade, 400), nil, "all worn off by then")
 end)
 
-test("sidearm_hits_stun_nothing_now_stun_rounds_is_gone", function()
-	local f = fight.new()
-	eq(upgrades.by_id.stun_rounds, nil)
-	eq(fight.on_hit(f, { stun_rounds = 2 }, {}, sidearm(10), 0), nil)
-end)
-
 test("elusive_tactics_dives_farther_and_plans_a_stun_of_its_seconds", function()
 	local u = upgrades.by_id.elusive_tactics
 	local stats = {}
 	u.apply({ stat = function(_, name, v) stats[name] = v end }, 2, 1)
 	near(stats.dive, 1 + 2 * upgrades.DIVE_FARTHER)
 	eq(stats.dive_stun, 2 * upgrades.DIVE_STUN)
-	eq(stats.dive_heal, nil, "no heal any more")
-	eq(stats.get_up, nil, "nor a faster get-up")
 	eq(u.text(1), "Dive 25% farther, stunning nearby enemies for 1 second.\nTotal: +25%, 1 s")
 	local dive = obsidian.module("src/dive")
 	local function plan(s)

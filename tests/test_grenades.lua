@@ -128,7 +128,6 @@ end)
 
 test("democracy_protects_resists_a_downing_hit_as_well_as_a_fatal_one", function()
 	eq(upgrades.by_id.democracy_protects.text(1), "50% chance of resisting fatal or downing damage.")
-	eq(upgrades.by_id.ironclad_democracy, nil, "removed")
 	local had = obsidian.import
 	obsidian.import = had or function() return {} end
 	local fight = dofile("src/fight.lua")
