@@ -10,7 +10,7 @@ local director = obsidian.module("src/director")
 local bosses = obsidian.module("src/bosses")
 local summary = obsidian.module("src/summary")
 
-local M = {}
+local M = { tanks = setmetatable({}, { __mode = "k" }) }
 
 -- A tier 4 hit of 1 damage or less isn't worth a command.
 M.MIN_BONUS = 1
@@ -40,7 +40,7 @@ end
 -- find(unit): the stats of the local player with that unit, or nil outside a run.
 function M.install(api, find)
 	if not (api.combat and api.combat.on_hit and api.enemies and api.enemies.damage) then return false end
-	local tanks = setmetatable({}, { __mode = "k" })
+	local tanks = M.tanks
 	local function enemy_of(path) return api.catalog.enemy(path) end
 	api.combat.on_hit(function(victim, hit)
 		local stats = find(hit.owner_unit)
@@ -66,5 +66,8 @@ function M.install(api, find)
 	end)
 	return true
 end
+
+-- A dead enemy's answer goes, so a new enemy that gets the same handle is looked at again.
+function M.forget(unit) if unit ~= nil then M.tanks[unit] = nil end end
 
 return M

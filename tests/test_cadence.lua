@@ -171,6 +171,10 @@ test("tank_hunter_hits_tier_4_and_bosses_for_15_percent_a_stack", function()
 	eq(hunter.is_tank("characters/cyborg_hulk/cyborg_hulk", enemy_of), true)
 	eq(hunter.is_tank("characters/cyborg_hulk/cyborg_hulk_assassinate", enemy_of), true, "tier 5 too")
 	eq(hunter.is_tank("characters/bug_warrior/bug_warrior", enemy_of), false)
+	local tank = {}
+	hunter.tanks[tank] = false
+	hunter.forget(tank)
+	eq(hunter.tanks[tank], nil, "a kill forgets the answer")
 	eq(hunter.is_tank("characters/cyborg_boss/cyborg_boss_gatling_gun", enemy_of), true, "a boss part")
 	eq(hunter.is_tank(nil, enemy_of), false)
 	near(hunter.bonus(0.15, 1000, false), 150)

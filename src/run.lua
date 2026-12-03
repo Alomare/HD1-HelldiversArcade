@@ -19,6 +19,7 @@ local perks = obsidian.module("src/perks")
 local art = obsidian.module("src/art")
 local shield = obsidian.module("src/shield")
 local fight = obsidian.module("src/fight")
+local hunter = obsidian.module("src/hunter")
 local vacuum = obsidian.module("src/vacuum")
 local cards_hud = obsidian.module("src/cards_hud")
 local bosses = obsidian.module("src/bosses")
@@ -419,6 +420,7 @@ function M.on_killed(unit, attacker, owner)
 	if rules.drops_sample(pos.x, pos.y) then orbs.drop(run.orbs, pos, rules.ORB_XP[tier], enemy.faction, M.siphon_home(run, pos)) end
 	-- Napalm Needles: a burning enemy leaves a poison cloud.
 	pcall(fight.killed, fight.state, unit, pos, run.time)
+	hunter.forget(unit)
 	for _, hook in pairs(run.kill_hooks) do
 		local p = run.local_list[hook.player]
 		if p and (owner == p.unit or attacker == p.unit) then pcall(hook.fn, pos) end
@@ -1542,7 +1544,7 @@ function M.update()
 	if not ok_c then obsidian.log("arcade: chain reaction: " .. tostring(err_c)) end
 	pcall(measure, "clouds", fight.step_clouds, fight.state, run.time, api.enemies.near, function(enemy, statuses)
 		for _, s in ipairs(statuses) do api.enemies.apply_status(enemy, s) end
-	end)
+	end, function(p) return g("Vector3")(p.x, p.y, p.z) end)
 	-- Elusive Tactics' stuns still to come.
 	pcall(dive.step, api, run.time)
 	-- Elites: the host's spawns and kinds, every machine's looks.

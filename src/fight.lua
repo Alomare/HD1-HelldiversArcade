@@ -58,18 +58,20 @@ function M.build_ups(stats)
 	return out
 end
 
--- An enemy died at `pos`: burning from Napalm Needles, it leaves a cloud there.
+-- An enemy died at `pos`: nothing of it is kept, since a long run kills thousands, and a dead
+-- enemy's handle may go to a new one. Burning from Napalm Needles, it leaves a cloud there.
 function M.killed(f, victim, pos, now)
 	local run = f and victim and f.running[victim]
+	if f and victim then f.running[victim], f.built[victim], f.clouded[victim] = nil, nil, nil end
 	if not (run and run.napalm and now < run.napalm and pos) then return false end
-	f.running[victim] = nil
 	f.clouds[#f.clouds + 1] = { pos = pos, ends = now + upgrades.NAPALM_CLOUD_SECONDS, next = now }
 	return true
 end
 
 -- The clouds at `now`: every NAPALM_CLOUD_TICK, each poisons the enemies in it that aren't poisoned by a
--- cloud already. near(radius, pos): the enemies there. poison(enemy, statuses).
-function M.step_clouds(f, now, near, poison)
+-- cloud already. near(radius, at): the enemies there. at(pos): the game's vector for a kept position, since
+-- the engine reads a plain table as a vector and goes down with it. poison(enemy, statuses).
+function M.step_clouds(f, now, near, poison, at)
 	if not f then return end
 	for i = #f.clouds, 1, -1 do
 		local c = f.clouds[i]
@@ -77,7 +79,7 @@ function M.step_clouds(f, now, near, poison)
 			table.remove(f.clouds, i)
 		elseif now >= c.next then
 			c.next = now + upgrades.NAPALM_CLOUD_TICK
-			for _, enemy in ipairs(near(upgrades.NAPALM_CLOUD_RADIUS, c.pos) or {}) do
+			for _, enemy in ipairs(near(upgrades.NAPALM_CLOUD_RADIUS, at(c.pos)) or {}) do
 				if (f.clouded[enemy] or -math.huge) <= now then
 					f.clouded[enemy] = now + M.CLOUD.seconds
 					poison(enemy, M.CLOUD.statuses)

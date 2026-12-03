@@ -204,15 +204,29 @@ test("napalm_needles_is_one_build_up_that_sets_off_both_and_leaves_a_cloud", fun
 	eq(fight.killed(f, {}, { x = 1, y = 2, z = 0 }, 1), false, "not burning: no cloud")
 	local hits = {}
 	local a, b = {}, {}
-	local function near() return { a, b } end
+	local vec = {}
+	local function near(_, at) eq(at, vec, "a game vector, never the kept table") return { a, b } end
 	local function poison(enemy) hits[#hits + 1] = enemy end
-	fight.step_clouds(f, 1, near, poison)
+	local function at(p) eq(p.x, 1) return vec end
+	fight.step_clouds(f, 1, near, poison, at)
 	eq(#hits, 2)
-	fight.step_clouds(f, 2, near, poison)
+	fight.step_clouds(f, 2, near, poison, at)
 	eq(#hits, 2, "poisoned already")
-	fight.step_clouds(f, 1 + fight.CLOUD.seconds + 0.5, near, poison)
+	fight.step_clouds(f, 1 + fight.CLOUD.seconds + 0.5, near, poison, at)
 	eq(#hits, 2, "the cloud is gone by then")
 	eq(#f.clouds, 0)
+end)
+
+test("a_kill_forgets_the_enemy_build_ups_effects_and_cloud_poison", function()
+	local f = fight.new()
+	local stats = { ignite = upgrades.BUILD_UP[1] }
+	local bug = {}
+	fight.on_hit(f, stats, bug, { slot = "primary_weapon", damage = 1 }, 0, 400)
+	f.running[bug], f.clouded[bug] = { fire = 9 }, 9
+	eq(fight.killed(f, bug, { x = 0, y = 0, z = 0 }, 1), false, "no napalm: no cloud")
+	eq(f.built[bug], nil)
+	eq(f.running[bug], nil)
+	eq(f.clouded[bug], nil)
 end)
 
 test("iron_saint_saves_give_invulnerability_and_a_heal", function()

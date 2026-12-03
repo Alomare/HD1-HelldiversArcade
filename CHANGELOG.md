@@ -2,6 +2,11 @@
 
 New, changed, fixed or removed features, one line each, brief and direct. The section for a release becomes the release notes.
 
+## Next
+
+- Fixed: the poison cloud of Napalm Needles crashed the game when a burning enemy died.
+- Fixed: Ignition Rounds, Needle Rounds and Tank Hunter kept data on every dead enemy until the run ended.
+
 ## 0.1.1
 
 - Changed: a shorter description in Obsidian and the store.
