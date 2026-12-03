@@ -99,9 +99,10 @@ M.BLAZE_RING = 6
 M.BLAZE_RADIUS = 2.4 -- metres
 M.BLAZE_SECONDS = 15
 M.BLAZE_EVERY = 4.5
--- Toxic ground has no look of its own: the game's poison look puffs over it, on every machine.
+-- Toxic ground has no look of its own: the game's poison look over it, on every machine. The effect
+-- loops until stopped (a probe, 2026-12-03: still playing 29 s on), so each ground starts it once on
+-- every spot and stops it when the ground is gone.
 M.CLOUD_EFFECT = "effects/generated/status_poison" -- in mission_common
-M.CLOUD_EVERY = 0.6
 M.CLOUD_SPOTS = 6
 M.CLOUD_RADIUS = 2.2
 M.SWIFT_IMMUNE = { "generic_stun", "knockdown" } -- bullet_stun is the stagger of every hit
@@ -740,36 +741,65 @@ function M.new_cloud(pos, clock)
 	return { x = pos.x, y = pos.y, z = pos.z or 0, until_at = clock + M.POOL_SECONDS, next = clock }
 end
 
--- The spots due a puff at `clock`, and the clouds that are over go.
-function M.clouds_due(clouds, clock)
-	local out = {}
-	for i = #clouds, 1, -1 do
-		local c = clouds[i]
-		if clock >= c.until_at then
-			table.remove(clouds, i)
-		elseif clock >= c.next then
-			c.next = clock + M.CLOUD_EVERY
-			c.turn = (c.turn or 0) + 1
-			out[#out + 1] = { x = c.x, y = c.y, z = c.z }
-			for k = 1, M.CLOUD_SPOTS do
-				local a = (k + c.turn * 0.5) / M.CLOUD_SPOTS * 2 * math.pi
-				local r = M.CLOUD_RADIUS * (k % 2 == 0 and 1 or 0.55)
-				out[#out + 1] = { x = c.x + math.cos(a) * r, y = c.y + math.sin(a) * r, z = c.z }
-			end
+-- Where a cloud shows the poison look: its middle, and two rings round it.
+function M.cloud_spots(c)
+	local out = { { x = c.x, y = c.y, z = c.z } }
+	for turn = 0, 1 do
+		for k = 1, M.CLOUD_SPOTS do
+			local a = (k + turn * 0.5) / M.CLOUD_SPOTS * 2 * math.pi
+			local r = M.CLOUD_RADIUS * (k % 2 == 0 and 1 or 0.55)
+			out[#out + 1] = { x = c.x + math.cos(a) * r, y = c.y + math.sin(a) * r, z = c.z }
 		end
 	end
 	return out
 end
 
-local function puff(spots)
-	if #spots == 0 or not api.game.in_mission() then return end
+-- At `clock`: the clouds to start showing, and the clouds that are over, taken out of the list.
+function M.clouds_due(clouds, clock)
+	local start, over = {}, {}
+	for i = #clouds, 1, -1 do
+		local c = clouds[i]
+		if clock >= c.until_at then
+			table.remove(clouds, i)
+			over[#over + 1] = c
+		elseif not c.shown then
+			c.shown = true
+			start[#start + 1] = c
+		end
+	end
+	return start, over
+end
+
+local function mission_world()
+	if not api.game.in_mission() then return nil end
 	local st = api.game.state()
 	local proxy = type(st) == "table" and st.world_proxy
-	if not proxy then return end
+	if not proxy then return nil end
 	local ok, world = pcall(proxy.get_world, proxy)
-	if not (ok and world) then return end
-	local W, V = g("World"), g("Vector3")
-	for _, s in ipairs(spots) do pcall(W.create_particles, world, M.CLOUD_EFFECT, V(s.x, s.y, s.z)) end
+	return ok and world or nil
+end
+
+-- The look starts on each spot of a new cloud; a cloud that is over stops it, in the world it started in
+-- (a level gone takes its effects with it).
+local function show_clouds(start, over)
+	local W = g("World")
+	for _, c in ipairs(over) do
+		if c.world and c.world == mission_world() then
+			for _, id in ipairs(c.ids or {}) do pcall(W.stop_spawning_particles, c.world, id) end
+		end
+		c.ids, c.world = nil, nil
+	end
+	if #start == 0 then return end
+	local world = mission_world()
+	if not world then return end
+	local V = g("Vector3")
+	for _, c in ipairs(start) do
+		c.world, c.ids = world, {}
+		for _, s in ipairs(M.cloud_spots(c)) do
+			local ok, id = pcall(W.create_particles, world, M.CLOUD_EFFECT, V(s.x, s.y, s.z))
+			if ok and id then c.ids[#c.ids + 1] = id end
+		end
+	end
 end
 
 -- Better HUD keeps an elite's health bar showing while it lives, with its kind's icon in the middle of
@@ -858,7 +888,7 @@ function M.update(run, dt, dt_real, squad, factions, draw)
 	if host and not run.choice then host_update(e, run, dt, squad, factions, draw) end
 	share(e, run, host, dt_real)
 	e.clouds = e.clouds or {}
-	puff(M.clouds_due(e.clouds, e.clock))
+	show_clouds(M.clouds_due(e.clouds, e.clock))
 	looks(e)
 	ride_domes(e)
 end
@@ -904,6 +934,7 @@ end
 -- The run is over: what this machine shares and shows goes.
 function M.clear()
 	local e = M.state
+	pcall(show_clouds, {}, e.clouds or {})
 	for _, el in pairs(e.alive) do pcall(drop_dome, el) end
 	for unit, handle in pairs(e.looks) do
 		if handle ~= true then pcall(api.world.detach_effect, handle) end

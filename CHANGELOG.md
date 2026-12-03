@@ -6,6 +6,7 @@ New, changed, fixed or removed features, one line each, brief and direct. The se
 
 - Fixed: the poison cloud of Napalm Needles crashed the game when a burning enemy died.
 - Fixed: Ignition Rounds, Needle Rounds and Tank Hunter kept data on every dead enemy until the run ended.
+- Fixed: the poison cloud over toxic ground from a Noxious elite never went away, and every one added to the load on the game until the mission ended, which could crash long runs.
 
 ## 0.1.1
 
